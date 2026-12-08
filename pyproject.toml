@@ -1,0 +1,11 @@
+[project]
+name = "mcp-support-desk"
+version = "0.1.0"
+description = "An MCP server for a retail support desk: look up orders, apply the returns policy, issue refunds"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # Pinned to the 2.x line. The SDK was reworked for the 2026-07-28 spec and the
+    # 1.x API differs, so a floating version would break this repo on an upgrade.
+    "mcp>=2.3,<3",
+]
