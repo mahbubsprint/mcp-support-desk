@@ -123,6 +123,35 @@ async def issue_refund(order_id: str, reason: str, ctx: Context) -> dict:
     }
 
 
+@mcp.tool()
+async def escalate_ticket(order_id: str, reason: str, ctx: Context) -> dict:
+    """Hand an order to a human colleague, with a note explaining why.
+
+    Use this whenever the right answer is not clear: check_return_eligibility
+    reported `needs_human`, the customer disputes what the policy says, or the
+    request is something these tools do not cover - a partial refund, a
+    replacement, a complaint about delivery.
+
+    Escalating is not a failure. It is the correct outcome for anything that
+    should not be decided automatically, and it is always better than guessing
+    at something that moves money.
+    """
+    store = ctx.request_context.lifespan_context.store
+    try:
+        order = await store.get_order(order_id)
+    except OrderNotFound as exc:
+        raise ToolError(str(exc)) from exc
+
+    escalation = await store.record_escalation(order_id, reason)
+    return {
+        "escalated": True,
+        "ticket": escalation["id"],
+        "order_id": order_id,
+        "customer_name": order["customer_name"],
+        "reason": reason,
+    }
+
+
 def main() -> None:
     mcp.run()
 

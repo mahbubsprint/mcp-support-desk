@@ -13,6 +13,8 @@ One line per step, written as I go. Reflection at the bottom, written at the end
 | 2026-12-09 | 3 — restructure | Moved to a `src/` layout. I had dropped the one `uv init` generates, on the grounds that an MCP server is a script launched by path. That was wrong on two counts: the official MCP generator produces `src/my_server/`, and uv changed its own default to `src` in 0.12.0. The flat layout also showed its cost immediately — every test script needed a `sys.path.insert` before it could import anything. After the move the same script runs from any directory. |
 | 2026-12-09 | 3 — server skeleton | `MCPServer` rather than `FastMCP`: the SDK renamed it in 2.x. Decorators and the `lifespan` hook are unchanged, so only the import line differs from the course material. The database pool opens in `lifespan` and closes in a `finally`, so a crash cannot leak connections. |
 
+| 2026-12-09 | 3 — T1 tools | Four tools. Input schemas come from the type hints; the `Context` parameter is stripped out automatically, so the model never sees it. The one thing that took rethinking was where rules live: I first put the already-refunded check inside the tool, then moved it into `assess_return` with the refund passed as an argument, so every reason a return can be refused sits in one pure function. `issue_refund` deliberately takes no amount - the model picks the order, never the number. Verified by calling it directly for all five refusal cases without checking eligibility first; none paid out. |
+
 ## Reflection
 
 *Three paragraphs — what worked, what failed, and a BJIT adoption idea. Written once

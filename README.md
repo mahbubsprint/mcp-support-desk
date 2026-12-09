@@ -8,7 +8,26 @@ Built for the BJIT Academy *Introduction to Model Context Protocol* assignment.
 
 ## Status
 
-Data layer done. Tools, client, resources and prompts still to come.
+Four tools working (T1). Client, resources and prompts still to come.
+
+## Tools
+
+| Tool | Arguments | Reads | Writes |
+|---|---|---|---|
+| `lookup_order` | `order_id` | ✅ | |
+| `check_return_eligibility` | `order_id` | ✅ | |
+| `issue_refund` | `order_id`, `reason` | ✅ | ✅ |
+| `escalate_ticket` | `order_id`, `reason` | ✅ | ✅ |
+
+Two decisions worth knowing before reading the code:
+
+**`issue_refund` has no `amount` parameter.** The figure comes from the order row.
+The model can say which order and why, never how much, so a misread price cannot
+become an overpayment.
+
+**It re-checks the policy itself** rather than trusting that
+`check_return_eligibility` was called first. Correctness does not depend on the
+model following instructions.
 
 ## Requirements
 
