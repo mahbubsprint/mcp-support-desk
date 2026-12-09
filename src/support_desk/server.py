@@ -83,6 +83,46 @@ async def check_return_eligibility(order_id: str, ctx: Context) -> dict:
     return assess_return(order, await store.get_refund(order_id))
 
 
+@mcp.tool()
+async def issue_refund(order_id: str, reason: str, ctx: Context) -> dict:
+    """Refund an order, if its region's returns policy still allows it.
+
+    `reason` is the customer's own words, recorded against the refund.
+
+    There is no amount to supply: the full price of the order is refunded, and
+    the figure comes from the order itself.
+
+    The policy is checked again here, so calling this without first calling
+    check_return_eligibility cannot pay out something the policy refuses. A
+    refusal comes back as `refunded: false` with the reason, which is an answer
+    for the customer rather than a failure.
+    """
+    store = ctx.request_context.lifespan_context.store
+    try:
+        order = await store.get_order(order_id)
+    except OrderNotFound as exc:
+        raise ToolError(str(exc)) from exc
+
+    verdict = assess_return(order, await store.get_refund(order_id))
+    if not verdict["eligible"]:
+        return {
+            "refunded": False,
+            "order_id": order_id,
+            "reason": verdict["reason"],
+            "needs_human": verdict["needs_human"],
+        }
+
+    result = await store.record_refund(order_id, verdict["refundable_amount"], reason)
+    return {
+        "refunded": result["created"],
+        "order_id": order_id,
+        "amount": result["refund"]["amount"],
+        "currency": order["currency"],
+        "customer_name": order["customer_name"],
+        "reason": reason if result["created"] else "This order was already refunded.",
+    }
+
+
 def main() -> None:
     mcp.run()
 
