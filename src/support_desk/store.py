@@ -6,33 +6,36 @@ would leave every tool signature unchanged.
 """
 
 import os
+from datetime import date
 from decimal import Decimal
 
 import asyncpg
-
-ORDER_COLUMNS = """
-    id, customer_name, item, amount, currency, region,
-    status, faulty, ordered_at, shipped_at
-"""
 
 
 class OrderNotFound(Exception):
     pass
 
 
-def _order(row: asyncpg.Record) -> dict:
-    """Turn a row into something that survives JSON.
+def _jsonable(row: asyncpg.Record) -> dict:
+    """Turn a database row into something json can serialise.
 
-    amount is numeric in Postgres and arrives as a Decimal, which json cannot
-    serialise. Money stays Decimal for any arithmetic; it becomes a float only
-    here, at the edge, on its way out of the process.
+    Two Postgres types do not survive the trip. `numeric` arrives as a Decimal,
+    and dates arrive as date or datetime objects. Money stays Decimal wherever
+    arithmetic happens; it becomes a float here, at the edge, on its way out of
+    the process.
+
+    Doing it by column name instead would mean a list per table, and a forgotten
+    entry the next time someone adds a column.
     """
-    order = dict(row)
-    order["amount"] = float(order["amount"])
-    for field in ("ordered_at", "shipped_at"):
-        if order[field] is not None:
-            order[field] = order[field].isoformat()
-    return order
+    converted = {}
+    for column, value in row.items():
+        if isinstance(value, Decimal):
+            converted[column] = float(value)
+        elif isinstance(value, date):  # datetime is a subclass, so both land here
+            converted[column] = value.isoformat()
+        else:
+            converted[column] = value
+    return converted
 
 
 class Store:
@@ -53,25 +56,24 @@ class Store:
 
     async def get_order(self, order_id: str) -> dict:
         row = await self._pool.fetchrow(
-            f"select {ORDER_COLUMNS} from orders where id = $1", order_id
+            """
+            select id, customer_name, item, amount, currency, region,
+                   status, faulty, ordered_at, shipped_at
+            from orders
+            where id = $1
+            """,
+            order_id,
         )
         if row is None:
             raise OrderNotFound(f"No order with id {order_id!r}")
-        return _order(row)
+        return _jsonable(row)
 
     async def get_refund(self, order_id: str) -> dict | None:
         row = await self._pool.fetchrow(
             "select order_id, amount, reason, refunded_at from refunds where order_id = $1",
             order_id,
         )
-        if row is None:
-            return None
-        return {
-            "order_id": row["order_id"],
-            "amount": float(row["amount"]),
-            "reason": row["reason"],
-            "refunded_at": row["refunded_at"].isoformat(),
-        }
+        return _jsonable(row) if row else None
 
     async def record_refund(self, order_id: str, amount: float, reason: str) -> dict:
         """Write a refund, or return the existing one if the order already has it.
@@ -92,17 +94,8 @@ class Store:
             reason,
         )
         if row is None:
-            existing = await self.get_refund(order_id)
-            return {"created": False, "refund": existing}
-        return {
-            "created": True,
-            "refund": {
-                "order_id": row["order_id"],
-                "amount": float(row["amount"]),
-                "reason": row["reason"],
-                "refunded_at": row["refunded_at"].isoformat(),
-            },
-        }
+            return {"created": False, "refund": await self.get_refund(order_id)}
+        return {"created": True, "refund": _jsonable(row)}
 
     async def record_escalation(self, order_id: str, reason: str) -> dict:
         row = await self._pool.fetchrow(
@@ -114,9 +107,4 @@ class Store:
             order_id,
             reason,
         )
-        return {
-            "id": row["id"],
-            "order_id": row["order_id"],
-            "reason": row["reason"],
-            "raised_at": row["raised_at"].isoformat(),
-        }
+        return _jsonable(row)
