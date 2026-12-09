@@ -8,7 +8,25 @@ Built for the BJIT Academy *Introduction to Model Context Protocol* assignment.
 
 ## Status
 
-Four tools working (T1). Client, resources and prompts still to come.
+Four tools (T1) and a client (T2). Resources and prompts still to come.
+
+## Run
+
+```powershell
+docker compose up -d
+uv run mcp dev src/support_desk/server.py    # the Inspector, in a browser
+uv run support-desk-client                   # a scripted run, no model involved
+```
+
+The client launches the server itself as a subprocess over stdio, lists the tools
+and calls each one. There is no LLM in it: it walks a refundable ticket and one
+that has to be escalated, then asks for an order that does not exist.
+
+Reset the data afterwards:
+
+```powershell
+docker compose exec db psql -U supportdesk -d supportdesk -c "delete from refunds where order_id <> '4455'; delete from escalations;"
+```
 
 ## Tools
 

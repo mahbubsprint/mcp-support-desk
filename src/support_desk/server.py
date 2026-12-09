@@ -7,6 +7,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from importlib.metadata import version
 
 from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
@@ -37,7 +38,7 @@ async def lifespan(_: MCPServer) -> AsyncIterator[Services]:
         await store.close()
 
 
-mcp = MCPServer("support-desk", lifespan=lifespan)
+mcp = MCPServer("support-desk", version=version("mcp-support-desk"), lifespan=lifespan)
 
 
 @mcp.tool()

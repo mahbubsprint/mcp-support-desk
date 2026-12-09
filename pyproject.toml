@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 support-desk = "support_desk.server:main"
+support-desk-client = "support_desk.client:run"
 
 [dependency-groups]
 dev = [

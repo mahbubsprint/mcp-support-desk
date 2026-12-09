@@ -15,6 +15,8 @@ One line per step, written as I go. Reflection at the bottom, written at the end
 
 | 2026-12-09 | 3 — T1 tools | Four tools. Input schemas come from the type hints; the `Context` parameter is stripped out automatically, so the model never sees it. The one thing that took rethinking was where rules live: I first put the already-refunded check inside the tool, then moved it into `assess_return` with the refund passed as an argument, so every reason a return can be refused sits in one pure function. `issue_refund` deliberately takes no amount - the model picks the order, never the number. Verified by calling it directly for all five refusal cases without checking eligibility first; none paid out. |
 
+| 2026-12-09 | 4 — T2 client | The client launches the server itself as a subprocess and talks over its stdin and stdout - no port, no URL, which is how Claude Desktop runs it too. `async with Client(...)` starts the process, opens the pipes, sends `initialize` and tears it all down on exit; v2 folds the transport, session and handshake the course writes out by hand into one object. No model is involved, because the pass test is a scripted run. One surprise: a tool result arrives twice, as `structured_content` and as a text block, and printing the text without parsing it gives escaped JSON rather than data. |
+
 ## Reflection
 
 *Three paragraphs — what worked, what failed, and a BJIT adoption idea. Written once
