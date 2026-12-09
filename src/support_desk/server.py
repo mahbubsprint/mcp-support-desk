@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from importlib.metadata import version
+from pathlib import Path
 
 from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
@@ -32,7 +33,11 @@ async def lifespan(_: MCPServer) -> AsyncIterator[Services]:
     being inspected, and nothing would ever close it. The client owns the
     server's lifetime, so the server has to be told when to let go.
     """
-    load_dotenv()
+    # An explicit path, not a search from the working directory. A client starts
+    # this server from wherever it happens to be, and Claude Desktop's working
+    # directory is not the project, so a bare load_dotenv() would find nothing
+    # and the pool would fail with a connection error that says nothing useful.
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     store = await Store.connect()
     try:
         yield Services(store=store)

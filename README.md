@@ -37,7 +37,20 @@ The client launches the server itself as a subprocess over stdio, lists the tool
 and calls each one. There is no LLM in it: it walks a refundable ticket and one
 that has to be escalated, then asks for an order that does not exist.
 
-Reset the data afterwards:
+## Connecting it to Claude Desktop
+
+Copy `docs/claude_desktop_config.json` to
+`%APPDATA%\Claude\claude_desktop_config.json`, adjusting the path if the project
+is somewhere else, then restart Claude Desktop. The tools appear under the
+connectors icon.
+
+The command is the virtual environment's interpreter rather than `uv run`, because
+Claude Desktop launches the server with its own environment and `uv` may not be on
+its PATH.
+
+Postgres must be running before Claude Desktop starts the server.
+
+## Reset the data
 
 ```powershell
 docker compose exec db psql -U supportdesk -d supportdesk -c "delete from refunds where order_id <> '4455'; delete from escalations;"
