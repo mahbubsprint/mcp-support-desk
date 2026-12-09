@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from support_desk.eligibility import assess_return
 from support_desk.store import OrderNotFound, Store
 
 
@@ -58,6 +59,28 @@ async def lookup_order(order_id: str, ctx: Context) -> dict:
         # escape would show it "Error executing tool lookup_order" instead, and
         # it would have no idea the id was simply wrong.
         raise ToolError(str(exc)) from exc
+
+
+@mcp.tool()
+async def check_return_eligibility(order_id: str, ctx: Context) -> dict:
+    """Decide whether an order can still be returned under its region's policy.
+
+    Returns `eligible`, a plain-English `reason`, how many days ago the order
+    shipped, the window that applied, and the amount that would be refundable.
+
+    Call this before issuing any refund. It also reports `needs_human: true` for
+    an order it cannot judge - usually because no region is recorded, so no policy
+    can be identified. Escalate those rather than guessing; the windows differ by
+    weeks between regions.
+    """
+    store = ctx.request_context.lifespan_context.store
+    try:
+        order = await store.get_order(order_id)
+    except OrderNotFound as exc:
+        raise ToolError(str(exc)) from exc
+
+    # The tool fetches; assess_return decides. No rule lives in this function.
+    return assess_return(order, await store.get_refund(order_id))
 
 
 def main() -> None:
