@@ -4,6 +4,7 @@
     uv run support-desk                         run it over stdio, as a client would
 """
 
+import textwrap
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -189,6 +190,42 @@ def returns_policy(region: str) -> str:
         return load_policy(region)
     except UnknownRegion as exc:
         raise ResourceNotFoundError(str(exc)) from exc
+
+
+@mcp.prompt(title="Handle a returns ticket")
+def handle_ticket(customer_message: str) -> str:
+    """The team's standard way of working a returns enquiry.
+
+    A prompt rather than a tool, because a person starts this. The agent picks it
+    from the menu, pastes in what the customer wrote, and the workflow is the
+    same every time - which is the point of having it written down once.
+    """
+    return textwrap.dedent(
+        f"""
+        A customer has written in about a return. Work it the way we always do.
+
+        1. Find the order number in their message. If there isn't one, ask for it
+           and stop - don't guess from the item or the name.
+        2. Look the order up.
+        3. Check whether it can still be returned. Read the policy for that
+           order's region if you need the wording.
+        4. Then one of:
+           - it can be returned: issue the refund, using the customer's own words
+             as the reason
+           - it can't: tell them plainly why, quoting the window that applied
+           - the check says a person is needed: escalate, and say so
+
+        Never decide a refund without checking eligibility first, and never work
+        out an amount yourself - the refund tool takes the figure from the order.
+
+        Write the reply as something the customer could read: no order status
+        codes, no policy jargon, and give the actual dates.
+
+        The customer's message:
+
+        {customer_message}
+        """
+    ).strip()
 
 
 def main() -> None:

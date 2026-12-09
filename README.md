@@ -8,7 +8,22 @@ Built for the BJIT Academy *Introduction to Model Context Protocol* assignment.
 
 ## Status
 
-Four tools (T1) and a client (T2). Resources and prompts still to come.
+Tools, client, resources and a prompt (T1–T3). Claude Desktop and the
+tool-selection measurement still to come.
+
+## What it offers
+
+| | Name | Who starts it |
+|---|---|---|
+| Tools | `lookup_order`, `check_return_eligibility`, `issue_refund`, `escalate_ticket` | the model decides |
+| Resource | `policy://returns` | the app fetches |
+| Resource template | `policy://{region}` | the app fetches, by the order's region |
+| Prompt | `handle_ticket` | the user picks it |
+
+The split is the point. Fetching a policy needs no judgement, so it is a resource —
+making it a tool would add a choice that can go wrong for no benefit. Issuing a
+refund does need judgement, so it is a tool. Working a ticket is something a person
+starts, so it is a prompt.
 
 ## Run
 

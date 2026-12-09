@@ -96,6 +96,21 @@ async def main() -> None:
             print(f"      {line}")
         print("      ...")
 
+        print("\nprompts:")
+        for prompt in (await client.list_prompts()).prompts:
+            args = ", ".join(a.name for a in prompt.arguments or [])
+            print(f"  {prompt.name}({args})  {prompt.title or ''}")
+
+        filled = await client.get_prompt(
+            "handle_ticket",
+            {"customer_message": "order 4471, the kettle came with a crack. can I get a refund?"},
+        )
+        print("\n  handle_ticket, filled in:")
+        for message in filled.messages:
+            print(f"    [{message.role}]")
+            for line in message.content.text.splitlines():
+                print(f"      {line}")
+
 
 def run() -> None:
     asyncio.run(main())

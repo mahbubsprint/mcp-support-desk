@@ -116,8 +116,11 @@ limit and can corrupt the quote marks in the JSON schema argument.
 
 ```powershell
 cd <wherever fir-claude-bridge is>
-python bridge.py
+py -3 bridge.py
 ```
+
+`py -3`, not `python`. On this machine a Windows App Execution Alias intercepts
+`python` and opens the Microsoft Store instead of running anything.
 
 It prints `Claude Code bridge on http://127.0.0.1:8791` and stays running. Check it
 with a real call, not just `/health`.
