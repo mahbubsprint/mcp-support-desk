@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 
+from support_desk.calllog import logged
 from support_desk.eligibility import RETURN_WINDOWS, assess_return
 from support_desk.policies import UnknownRegion, available_regions, load_policy
 from support_desk.store import OrderNotFound, Store
@@ -49,6 +50,7 @@ mcp = MCPServer("support-desk", version=version("mcp-support-desk"), lifespan=li
 
 
 @mcp.tool()
+@logged
 async def lookup_order(order_id: str, ctx: Context) -> dict:
     """Look up a single customer order by its order id.
 
@@ -70,6 +72,7 @@ async def lookup_order(order_id: str, ctx: Context) -> dict:
 
 
 @mcp.tool()
+@logged
 async def check_return_eligibility(order_id: str, ctx: Context) -> dict:
     """Decide whether an order can still be returned under its region's policy.
 
@@ -92,6 +95,7 @@ async def check_return_eligibility(order_id: str, ctx: Context) -> dict:
 
 
 @mcp.tool()
+@logged
 async def issue_refund(order_id: str, reason: str, ctx: Context) -> dict:
     """Refund an order, if its region's returns policy still allows it.
 
@@ -132,6 +136,7 @@ async def issue_refund(order_id: str, reason: str, ctx: Context) -> dict:
 
 
 @mcp.tool()
+@logged
 async def escalate_ticket(order_id: str, reason: str, ctx: Context) -> dict:
     """Hand an order to a human colleague, with a note explaining why.
 
