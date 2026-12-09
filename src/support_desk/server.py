@@ -9,9 +9,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-from support_desk.store import Store
+from support_desk.store import OrderNotFound, Store
 
 
 @dataclass
@@ -36,6 +37,27 @@ async def lifespan(_: MCPServer) -> AsyncIterator[Services]:
 
 
 mcp = MCPServer("support-desk", lifespan=lifespan)
+
+
+@mcp.tool()
+async def lookup_order(order_id: str, ctx: Context) -> dict:
+    """Look up a single customer order by its order id.
+
+    Returns the customer name, item, amount, currency, region, status, whether the
+    item was reported faulty, and the order and shipping dates.
+
+    Call this first whenever a customer mentions an order number. Everything else
+    about a ticket - whether it can be returned, what to refund - depends on what
+    this returns.
+    """
+    store = ctx.request_context.lifespan_context.store
+    try:
+        return await store.get_order(order_id)
+    except OrderNotFound as exc:
+        # ToolError reaches the model as readable text. Letting OrderNotFound
+        # escape would show it "Error executing tool lookup_order" instead, and
+        # it would have no idea the id was simply wrong.
+        raise ToolError(str(exc)) from exc
 
 
 def main() -> None:
