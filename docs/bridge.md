@@ -69,29 +69,58 @@ The live demo in T4 runs inside Claude Desktop, which is the subscription anyway
 
 ## Status on this machine
 
-Verified working, 8 December 2026, against Claude Code CLI 2.1.304:
+Working, 9 December 2026, against Claude Code CLI 2.1.304 installed with the native
+Windows installer.
 
-| | |
-|---|---|
-| CLI | `claude.exe`, native Windows installer (not npm) |
-| `--system-prompt-file` | accepted |
-| `--json-schema`, `--tools ""`, `--effort` | accepted |
-| `structured_output` in the reply | present and correct |
+```
+POST /generate -> 200
+{"output": {"category": "Delivery"}, "model": "claude-haiku-5-5",
+ "ms": 2071, "usage": {"input": 1364, "output": 132}}
+```
 
-**Not yet running.** The copy of `claude_call.py` shared with us is an older snapshot
-than the team's current one. It hardcodes `cwd="/tmp"`, a path that does not exist on
-Windows, so the call fails before `claude` starts. It also passes the system prompt as
-a command-line argument, which Windows caps near 32,000 characters.
+### It did not work to begin with
 
-Both were fixed upstream — the team's *Windows and Linux Prompt-Size Fix* note of
-20 November describes the changes. The right move is to pull the current
-`tools/claude/` from that repository rather than maintain a private patch here.
+The shared copy of `claude_call.py` was written for macOS. On Windows the server
+started and `GET /health` returned `{"ok": true}`, but every `POST /generate`
+failed immediately:
 
-## If you install the CLI yourself
+```
+400 {"error": "NotADirectoryError: [WinError 267] The directory name is invalid"}
+```
 
-Use the **native Windows installer**. Avoid the npm package: its `claude.cmd` runs
-through `cmd.exe`, which has its own 8,191-character limit and can corrupt the quote
-marks in the JSON schema argument.
+A health check alone would have reported the bridge as fine. Only a real call
+finds this.
+
+Three changes, all of them described in the team's own *Windows and Linux
+Prompt-Size Fix* note of 20 November:
+
+| Was | Now | Why |
+|---|---|---|
+| `cwd="/tmp"` | `/tmp` if it exists, else `tempfile.gettempdir()` | Windows has no `/tmp`, so the process could not start |
+| `--system-prompt <text>` | `--system-prompt-file <path>` | Windows caps a command line near 32,000 characters |
+| `"claude"` | `shutil.which("claude")` | resolves `claude.exe` rather than relying on how the shell searches |
+
+Plus `encoding="utf-8"` on the subprocess, so non-English text is not mangled by
+the Windows default encoding, and a guard that refuses a schema larger than the
+command line can carry.
+
+The fix note describes a different repository's `tools/claude/`, which already
+has these. This copy is FIR's and had not been updated — probably because FIR is
+developed on macOS, where the original code works.
+
+**If you install the CLI yourself, use the native Windows installer.** The npm
+package's `claude.cmd` runs through `cmd.exe`, which has its own 8,191-character
+limit and can corrupt the quote marks in the JSON schema argument.
+
+## Running it
+
+```powershell
+cd <wherever fir-claude-bridge is>
+python bridge.py
+```
+
+It prints `Claude Code bridge on http://127.0.0.1:8791` and stays running. Check it
+with a real call, not just `/health`.
 
 ## Safety
 

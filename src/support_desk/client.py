@@ -79,6 +79,23 @@ async def main() -> None:
         print("\nan order id that does not exist:")
         show("lookup_order 9999", await client.call_tool("lookup_order", {"order_id": "9999"}))
 
+        print("\nresources:")
+        for resource in (await client.list_resources()).resources:
+            print(f"  {resource.uri}  {resource.name}")
+        for template in (await client.list_resource_templates()).resource_templates:
+            print(f"  {template.uri_template}  {template.name}  (template)")
+
+        overview = await client.read_resource("policy://returns")
+        print("\n  policy://returns")
+        for line in overview.contents[0].text.splitlines():
+            print(f"      {line}")
+
+        uk = await client.read_resource("policy://uk")
+        print("\n  policy://uk")
+        for line in uk.contents[0].text.splitlines()[:6]:
+            print(f"      {line}")
+        print("      ...")
+
 
 def run() -> None:
     asyncio.run(main())

@@ -11,9 +11,10 @@ from importlib.metadata import version
 
 from dotenv import load_dotenv
 from mcp.server.mcpserver import Context, MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 
-from support_desk.eligibility import assess_return
+from support_desk.eligibility import RETURN_WINDOWS, assess_return
+from support_desk.policies import UnknownRegion, available_regions, load_policy
 from support_desk.store import OrderNotFound, Store
 
 
@@ -151,6 +152,43 @@ async def escalate_ticket(order_id: str, reason: str, ctx: Context) -> dict:
         "customer_name": order["customer_name"],
         "reason": reason,
     }
+
+
+@mcp.resource("policy://returns", mime_type="text/markdown")
+def returns_overview() -> str:
+    """Which regions have a returns policy, and the window each one allows.
+
+    A direct resource rather than a tool: it is short, it is the same for every
+    ticket, and there is nothing for the model to decide in fetching it. Making
+    it a tool would add a choice that can go wrong, for no benefit.
+    """
+    lines = ["# Return windows by region", ""]
+    for region in sorted(RETURN_WINDOWS):
+        windows = RETURN_WINDOWS[region]
+        lines.append(
+            f"- **{region.upper()}** — {windows['standard']} days from dispatch, "
+            f"{windows['faulty']} days for a faulty item. "
+            f"Full policy: `policy://{region}`"
+        )
+    lines += [
+        "",
+        "These are the windows the tools apply. The full text of each policy is a",
+        "separate resource, one per region.",
+    ]
+    return "\n".join(lines)
+
+
+@mcp.resource("policy://{region}", mime_type="text/plain")
+def returns_policy(region: str) -> str:
+    """The full returns policy for one region: uk, eu or us.
+
+    A template rather than three separate resources, because the region comes
+    from the order being discussed. The client reads the one that applies.
+    """
+    try:
+        return load_policy(region)
+    except UnknownRegion as exc:
+        raise ResourceNotFoundError(str(exc)) from exc
 
 
 def main() -> None:
