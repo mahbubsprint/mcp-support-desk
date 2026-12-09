@@ -49,14 +49,24 @@ Records live in Postgres, documents stay on disk.
 
 ## Layout
 
-| Path | What it is |
-|---|---|
-| `store.py` | Orders, refunds and escalations. The only module that queries Postgres |
-| `policies.py` | Reads the policy PDFs, extracted once per region |
-| `db/init/` | Schema and seed, run by Postgres on first start |
-| `scripts/make_policies.py` | Regenerates the policy PDFs |
-| `docs/bridge.md` | The internal model bridge, and why the T2 client cannot use it |
-| `LEARNING_LOG.md` | One line per build step |
+```
+src/support_desk/      the package
+    server.py          MCP server, tools, resources, prompts
+    store.py           orders, refunds, escalations
+    policies.py        reads the policy PDFs
+data/policies/         the PDFs themselves
+db/init/               schema and seed, run by Postgres on first start
+scripts/               regenerates the policy PDFs
+docs/                  design notes
+```
+
+`src/` rather than a flat layout, which is what the official MCP generator produces
+and what `uv init` now defaults to. It forces the package to be installed before it
+runs, so imports resolve the same way everywhere instead of depending on the working
+directory.
+
+`store.py` is the only module that queries Postgres. `policies.py` is the only one
+that reads a file. The tools in `server.py` see neither.
 
 ## Secrets
 

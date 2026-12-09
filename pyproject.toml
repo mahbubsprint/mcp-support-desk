@@ -13,7 +13,20 @@ dependencies = [
     "python-dotenv>=1.2.4",
 ]
 
+[project.scripts]
+support-desk = "support_desk.server:main"
+
 [dependency-groups]
 dev = [
     "reportlab>=5.1.3",
 ]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# The distribution is mcp-support-desk, matching the repository. The import
+# package drops the prefix, because `from support_desk.store import Store`
+# reads better than repeating "mcp" in every import.
+module-name = "support_desk"

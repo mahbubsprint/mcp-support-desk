@@ -10,7 +10,10 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-POLICY_DIR = Path(__file__).parent / "data" / "policies"
+# The PDFs sit at the project root alongside db/ and scripts/, not inside the
+# package: they are operational data a legal team edits, not code that ships.
+# src/support_desk/policies.py -> up three -> the project root.
+POLICY_DIR = Path(__file__).resolve().parents[2] / "data" / "policies"
 
 
 class UnknownRegion(Exception):
