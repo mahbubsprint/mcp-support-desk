@@ -37,6 +37,30 @@ The client launches the server itself as a subprocess over stdio, lists the tool
 and calls each one. There is no LLM in it: it walks a refundable ticket and one
 that has to be escalated, then asks for an order that does not exist.
 
+## Two ways to run it
+
+| | Command | Who uses it |
+|---|---|---|
+| stdio | `uv run support-desk` | A local client launches it as a subprocess. Development. |
+| HTTP | `MCP_TRANSPORT=streamable-http uv run support-desk` | Runs on its own at `http://127.0.0.1:8765/mcp`. How a team would use it. |
+
+Same tools, same code. Only how the server is reached changes.
+
+The difference shows up in the database. Over stdio each client starts its own
+server process with its own connection pool, so ten agents means ten pools. Over
+HTTP there is one server and one pool, shared by every client. Checked: three client
+sessions against the HTTP server opened no new database connections.
+
+Connect the client to a running HTTP server:
+
+```powershell
+$env:MCP_URL = "http://127.0.0.1:8765/mcp"
+uv run support-desk-client
+```
+
+The default port is 8765, not the SDK's 8000. On Windows with Hyper-V or Docker,
+ranges around 8000 are reserved and refuse to bind.
+
 ## Connecting it to Claude Desktop
 
 Copy `docs/claude_desktop_config.json` to

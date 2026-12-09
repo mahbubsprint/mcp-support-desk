@@ -1,9 +1,12 @@
 """MCP server for the support desk.
 
     uv run mcp dev src/support_desk/server.py   open the Inspector
-    uv run support-desk                         run it over stdio, as a client would
+    uv run support-desk                         stdio - a local client launches it
+    MCP_TRANSPORT=streamable-http uv run support-desk
+                                                HTTP - runs on its own, clients connect
 """
 
+import os
 import textwrap
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -21,6 +24,13 @@ from support_desk.policies import UnknownRegion, available_regions, load_policy
 from support_desk.store import OrderNotFound, Store
 
 
+# Resolved from the package, not searched for from the working directory. A
+# client starts this server from wherever it happens to be, so a bare
+# load_dotenv() would find nothing and the pool would fail with a connection
+# error that says nothing useful.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
 @dataclass
 class Services:
     store: Store
@@ -34,11 +44,7 @@ async def lifespan(_: MCPServer) -> AsyncIterator[Services]:
     being inspected, and nothing would ever close it. The client owns the
     server's lifetime, so the server has to be told when to let go.
     """
-    # An explicit path, not a search from the working directory. A client starts
-    # this server from wherever it happens to be, and Claude Desktop's working
-    # directory is not the project, so a bare load_dotenv() would find nothing
-    # and the pool would fail with a connection error that says nothing useful.
-    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+    load_dotenv(ENV_FILE)
     store = await Store.connect()
     try:
         yield Services(store=store)
@@ -239,7 +245,36 @@ def handle_ticket(customer_message: str) -> str:
 
 
 def main() -> None:
-    mcp.run()
+    """Start the server over stdio or HTTP, chosen by MCP_TRANSPORT.
+
+    Same tools either way. Only how the server is reached changes:
+
+    - stdio: a local client launches this as a subprocess and talks over its
+      stdin and stdout. Claude Code works this way. Development only - it runs
+      on one person's machine, as that person.
+    - streamable-http: the server runs on its own and clients connect to a URL.
+      This is how it is deployed for a team, behind HTTPS, added once by an
+      admin as a connector.
+
+    Read from the environment rather than a flag so a container can set it
+    without changing the command.
+    """
+    load_dotenv(ENV_FILE)
+    transport = os.environ.get("MCP_TRANSPORT", "stdio")
+
+    if transport == "streamable-http":
+        mcp.run(
+            transport="streamable-http",
+            # 127.0.0.1 by default: reachable from this machine only. A
+            # container sets 0.0.0.0 so the host can reach it.
+            host=os.environ.get("MCP_HOST", "127.0.0.1"),
+            # Not the SDK's default of 8000. On Windows with Hyper-V or Docker,
+            # ranges around 8000 are reserved by the OS and refuse to bind with
+            # WinError 10013, even though nothing is listening there.
+            port=int(os.environ.get("MCP_PORT", "8765")),
+        )
+    else:
+        mcp.run()
 
 
 if __name__ == "__main__":

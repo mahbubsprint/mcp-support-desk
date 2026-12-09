@@ -9,13 +9,24 @@ working without an LLM in the way.
 
 import asyncio
 import json
+import os
 import sys
 
 from mcp import Client, StdioServerParameters
 
 # The server is started with the same interpreter that runs this client, so both
 # ends use the same virtual environment without depending on uv being on PATH.
-SERVER = StdioServerParameters(command=sys.executable, args=["-m", "support_desk"])
+STDIO_SERVER = StdioServerParameters(command=sys.executable, args=["-m", "support_desk"])
+
+
+def target() -> StdioServerParameters | str:
+    """Where to find the server.
+
+    With MCP_URL set, connect to a server already running over HTTP - the
+    deployed shape. Without it, launch one as a subprocess over stdio.
+    Every call after connecting is identical either way.
+    """
+    return os.environ.get("MCP_URL") or STDIO_SERVER
 
 
 def show(label: str, result) -> None:
@@ -40,8 +51,11 @@ def show(label: str, result) -> None:
 
 
 async def main() -> None:
-    async with Client(SERVER) as client:
-        print(f"connected to {client.server_info.name} {client.server_info.version}\n")
+    server = target()
+    via = server if isinstance(server, str) else "stdio subprocess"
+
+    async with Client(server) as client:
+        print(f"connected to {client.server_info.name} {client.server_info.version} via {via}\n")
 
         tools = await client.list_tools()
         print(f"{len(tools.tools)} tools:")
