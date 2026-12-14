@@ -1,15 +1,23 @@
 # mcp-support-desk
 
 An MCP server for a retail support desk. A support agent pastes a customer message
-into Claude Desktop; Claude looks up the order, checks it against the returns policy
-for that region, and either issues a refund or escalates the ticket.
+into Claude; Claude looks up the order, checks it against the returns policy for that
+region, and either issues a refund or escalates the ticket.
 
 Built for the BJIT Academy *Introduction to Model Context Protocol* assignment.
 
 ## Status
 
-Tools, client, resources and a prompt (T1–T3). Claude Desktop and the
-tool-selection measurement still to come.
+| Task | What | Done |
+|---|---|---|
+| T1 | Four tools that read and write a Postgres database, tested in the Inspector | ✅ |
+| T2 | A scripted client that lists and calls every tool | ✅ |
+| T3 | A direct resource, a resource template and a prompt | ✅ |
+| T4 | Connected to Claude, demoed live, every call logged | ✅ |
+| Measurement | Tool selection scored at 87% over 23 messages | ✅ |
+
+How it fits together, and why each part is a tool, resource or prompt:
+[docs/architecture.md](docs/architecture.md).
 
 ## What it offers
 
@@ -20,24 +28,42 @@ tool-selection measurement still to come.
 | Resource template | `policy://{region}` | the app fetches, by the order's region |
 | Prompt | `handle_ticket` | the user picks it |
 
-The split is the point. Fetching a policy needs no judgement, so it is a resource —
-making it a tool would add a choice that can go wrong for no benefit. Issuing a
-refund does need judgement, so it is a tool. Working a ticket is something a person
-starts, so it is a prompt.
+The split is the point. Fetching a policy needs no judgement, so it is a resource.
+Making it a tool would add a choice that can go wrong for no benefit. Issuing a refund
+does need judgement, so it is a tool. Working a ticket is something a person starts,
+so it is a prompt.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/), which manages Python 3.12
+- Docker, for the Postgres container
+- The Claude app or Claude Code, signed in, for the live demo
+- The Claude Code bridge, for the tool-selection measurement only
+
+## Setup
+
+```powershell
+uv sync
+copy .env.example .env
+docker compose up -d
+```
+
+The database seeds itself the first time the volume is created. Postgres is
+published on **5433**, not 5432, so it does not collide with an existing install.
 
 ## Run
 
 ```powershell
-docker compose up -d
 uv run mcp dev src/support_desk/server.py    # the Inspector, in a browser
 uv run support-desk-client                   # a scripted run, no model involved
 ```
 
 The client launches the server itself as a subprocess over stdio, lists the tools
-and calls each one. There is no LLM in it: it walks a refundable ticket and one
-that has to be escalated, then asks for an order that does not exist.
+and calls each one. There is no LLM in it: it walks a refundable ticket and one that
+has to be escalated, asks for an order that does not exist, then reads both resources
+and runs the prompt.
 
-## Two ways to run it
+## Two ways to run the server
 
 | | Command | Who uses it |
 |---|---|---|
@@ -61,23 +87,58 @@ uv run support-desk-client
 The default port is 8765, not the SDK's 8000. On Windows with Hyper-V or Docker,
 ranges around 8000 are reserved and refuse to bind.
 
-## Connecting it to Claude Desktop
+## Connecting it to Claude
 
-Copy `docs/claude_desktop_config.json` to
-`%APPDATA%\Claude\claude_desktop_config.json`, adjusting the path if the project
-is somewhere else, then restart Claude Desktop. The tools appear under the
-connectors icon.
+Register the server once, for every Claude Code session and the Claude app:
+
+```powershell
+claude mcp add support-desk -s user -- "C:\path\to\mcp-support-desk\.venv\Scripts\python.exe" -m support_desk
+claude mcp list    # should show support-desk as Connected
+```
 
 The command is the virtual environment's interpreter rather than `uv run`, because
-Claude Desktop launches the server with its own environment and `uv` may not be on
-its PATH.
+Claude launches the server with its own environment and `uv` may not be on its PATH.
 
-Postgres must be running before Claude Desktop starts the server.
+Postgres must be running before Claude starts the server.
+
+`docs/claude_desktop_config.json` holds the same entry for a standalone Claude
+Desktop install that reads that file. The Microsoft Store build of the Claude app
+does not; it uses the registration above.
+
+## Measuring tool selection
+
+```powershell
+# in the folder where the Claude Code bridge was shared
+py -3 bridge.py
+
+# then, in this project
+uv run python eval/run_eval.py
+```
+
+The eval sends 23 hand-written customer messages to Claude, with the server's live
+tool descriptions, and scores which tool it picks. It is the only place in this
+project where code asks a model something, so it is the only place that needs the
+bridge. `.env` must set `CLAUDE_CODE_BRIDGE_ENABLED=true`.
+
+| Run | Score | What changed |
+|---|---|---|
+| 1 | 35% | Baseline. Almost every answer was `lookup_order` |
+| 2 | 70% | Fixed the question the eval asked |
+| 3 | 87% | Fixed the answer key |
+
+Why each change was made is written up at the top of `eval/run_eval.py`.
 
 ## Reset the data
 
 ```powershell
 docker compose exec db psql -U supportdesk -d supportdesk -c "delete from refunds where order_id <> '4455'; delete from escalations;"
+```
+
+To start completely fresh:
+
+```powershell
+docker compose down -v
+docker compose up -d
 ```
 
 ## Tools
@@ -89,7 +150,7 @@ docker compose exec db psql -U supportdesk -d supportdesk -c "delete from refund
 | `issue_refund` | `order_id`, `reason` | ✅ | ✅ |
 | `escalate_ticket` | `order_id`, `reason` | ✅ | ✅ |
 
-Two decisions worth knowing before reading the code:
+Three decisions worth knowing before reading the code:
 
 **`issue_refund` has no `amount` parameter.** The figure comes from the order row.
 The model can say which order and why, never how much, so a misread price cannot
@@ -99,40 +160,25 @@ become an overpayment.
 `check_return_eligibility` was called first. Correctness does not depend on the
 model following instructions.
 
-## Requirements
-
-- [uv](https://docs.astral.sh/uv/) — manages Python 3.12
-- Docker, for the Postgres container
-- Claude Desktop, for the live demo
-
-## Run
-
-```powershell
-uv sync
-copy .env.example .env
-docker compose up -d
-```
-
-The database seeds itself the first time the volume is created. To start over:
-
-```powershell
-docker compose down -v
-docker compose up -d
-```
-
-Postgres is published on **5433**, not 5432, so it does not collide with an
-existing install.
+**The database stops a double refund.** `order_id` is the primary key of the
+refunds table. Two requests arriving at the same moment can both pass a check in
+code, but only one row can ever be written.
 
 ## Data
 
-Twelve orders, five of them awkward on purpose — one outside the return window, one
+Twelve orders, five of them awkward on purpose: one outside the return window, one
 already refunded, one with no region recorded, one cancelled before dispatch, one
 still in transit. A dataset where everything is refundable would let the model refund
 everything and still look correct.
 
 Returns policies are PDFs under `data/policies/`, one per region, with genuinely
-different windows: 30 days in the UK, a 14 day withdrawal right in the EU, 45 days in
-the US.
+different windows:
+
+| Region | Standard return | Faulty item |
+|---|---|---|
+| UK | 30 days | 6 months |
+| EU | 30 days, on top of the 14 day legal right of withdrawal | 2 years |
+| US | 45 days | 90 days |
 
 Records live in Postgres, documents stay on disk.
 
@@ -140,13 +186,17 @@ Records live in Postgres, documents stay on disk.
 
 ```
 src/support_desk/      the package
-    server.py          MCP server, tools, resources, prompts
-    store.py           orders, refunds, escalations
+    server.py          MCP server: tools, resources, prompt
+    store.py           orders, refunds, escalations in Postgres
+    eligibility.py     the return decision, a plain function
     policies.py        reads the policy PDFs
-data/policies/         the PDFs themselves
+    calllog.py         one log line per tool call
+    client.py          the scripted client (T2)
+eval/                  tool-selection measurement
+data/policies/         the policy PDFs
 db/init/               schema and seed, run by Postgres on first start
 scripts/               regenerates the policy PDFs
-docs/                  design notes
+docs/                  architecture, the bridge, Claude config
 ```
 
 `src/` rather than a flat layout, which is what the official MCP generator produces
@@ -159,4 +209,7 @@ that reads a file. The tools in `server.py` see neither.
 
 ## Secrets
 
-None. This project uses no API keys — see `docs/bridge.md`.
+None committed. There is no API key anywhere in this project. The live demo uses
+the signed-in Claude app, and the eval uses the Claude Code bridge, which runs on the
+same subscription; see `docs/bridge.md`. `.env` is gitignored, and `.env.example`
+shows every setting with safe local defaults.
