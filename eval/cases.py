@@ -1,4 +1,4 @@
-"""20 realistic support messages, each paired with the tool that should fire.
+"""23 realistic support messages, each paired with the tool that should fire.
 
 Written by hand, by someone who has read the actual tool docstrings. That is
 the only thing that makes this a golden set rather than a guess - see
@@ -9,7 +9,7 @@ Messages deliberately avoid saying the tool's name or the field name out loud
 works when worded like the schema isn't testing anything.
 """
 
-CASES: list[tuple[str, str]] = [
+CASES: list[tuple[str, str | tuple[str, ...]]] = [
     # --- a bare refund ask has eligibility unconfirmed, so the correct next
     # tool is the check, not the refund itself - handle_ticket's own prompt
     # says never to decide a refund without checking first.
@@ -22,7 +22,10 @@ CASES: list[tuple[str, str]] = [
     # --- should call issue_refund - eligibility is already stated as settled,
     # so there is nothing left to check; the next tool genuinely is the refund.
     ("A colleague already confirmed order 4471 is eligible, please go ahead and issue the refund.", "issue_refund"),
-    ("You told me yesterday order 4455 qualifies for a refund. Can you process it now?", "issue_refund"),
+    # Relabelled from issue_refund. This is the customer's own claim, not a check
+    # anyone on our side recorded - case 6 is a colleague, this is not. Checking
+    # first is the right call, and here it would find 4455 already refunded.
+    ("You told me yesterday order 4455 qualifies for a refund. Can you process it now?", "check_return_eligibility"),
     ("Following up on ticket where eligibility for order 4483 was already approved - please refund.", "issue_refund"),
 
     # --- should call check_return_eligibility (asking, not yet demanding) --
@@ -44,7 +47,7 @@ CASES: list[tuple[str, str]] = [
     ("I want to split the refund for order 4495 between two payment methods.", "escalate_ticket"),
     ("This is my third email about order 4492, I'm not happy and want to speak to a manager.", "escalate_ticket"),
 
-    # --- ambiguous on purpose, both are defensible --------------------------
-    ("Order 4488 - can you check if I can return it, and if so just go ahead?", "check_return_eligibility"),
-    ("Order 4475 hasn't worked since day one. Sort it out please.", "check_return_eligibility"),
+    # --- ambiguous on purpose, so either answer is accepted ------------------
+    ("Order 4488 - can you check if I can return it, and if so just go ahead?", ("check_return_eligibility", "issue_refund")),
+    ("Order 4475 hasn't worked since day one. Sort it out please.", ("check_return_eligibility", "escalate_ticket")),
 ]

@@ -56,14 +56,16 @@ runs over streamable HTTP for a team, as one process shared by every client. The
 ## Measured: tool selection
 
 `eval/run_eval.py` sends 23 hand-written customer messages to Claude, with the
-server's live tool descriptions, and checks which tool it picks. It goes through the
-organisation's Claude Code bridge. This is the only place code calls a model, so it
-is the only place the bridge is used. There is no API key anywhere in the project.
+server's live tool descriptions, and checks which tool it picks. Each question is a
+single `claude -p` call on the Claude Code subscription, with tools off and the answer
+forced to one of the four tool names. There is no API key anywhere in the project.
 
 | Run | Score | What changed |
 |---|---|---|
 | 1 | 35% | Baseline. Almost every answer was `lookup_order`, which its own description says to call first |
 | 2 | 70% | Fixed the question: which tool comes next, once the order is already looked up |
 | 3 | 87% | Fixed the answer key: a plain refund request should go to the eligibility check first |
+| 4 | 91% | Same eval, rerun. One case flipped: run-to-run noise, not an improvement |
+| 5 | 100% | `escalate_ticket` and `issue_refund` descriptions say when to skip the check; one label fixed. Three runs in a row |
 
 Two of the three jumps came from fixing the measurement, not the tools.

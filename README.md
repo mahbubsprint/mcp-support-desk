@@ -14,7 +14,7 @@ Built for the BJIT Academy *Introduction to Model Context Protocol* assignment.
 | T2 | A scripted client that lists and calls every tool | ✅ |
 | T3 | A direct resource, a resource template and a prompt | ✅ |
 | T4 | Connected to Claude, demoed live, every call logged | ✅ |
-| Measurement | Tool selection scored at 87% over 23 messages | ✅ |
+| Measurement | Tool selection 23/23 over 23 messages, three runs in a row | ✅ |
 
 How it fits together, and why each part is a tool, resource or prompt:
 [docs/architecture.md](docs/architecture.md).
@@ -37,8 +37,7 @@ so it is a prompt.
 
 - [uv](https://docs.astral.sh/uv/), which manages Python 3.12
 - Docker, for the Postgres container
-- The Claude app or Claude Code, signed in, for the live demo
-- The Claude Code bridge, for the tool-selection measurement only
+- Claude Code, signed in, for the live demo and the tool-selection measurement
 
 ## Setup
 
@@ -108,23 +107,22 @@ does not; it uses the registration above.
 ## Measuring tool selection
 
 ```powershell
-# in the folder where the Claude Code bridge was shared
-py -3 bridge.py
-
-# then, in this project
 uv run python eval/run_eval.py
 ```
 
 The eval sends 23 hand-written customer messages to Claude, with the server's live
-tool descriptions, and scores which tool it picks. It is the only place in this
-project where code asks a model something, so it is the only place that needs the
-bridge. `.env` must set `CLAUDE_CODE_BRIDGE_ENABLED=true`.
+tool descriptions, and scores which tool it picks. Each question is one
+`claude -p` call on the Claude Code subscription, with tools switched off and
+structured output forced to one of the four tool names. No API key and no extra
+service to start.
 
 | Run | Score | What changed |
 |---|---|---|
 | 1 | 35% | Baseline. Almost every answer was `lookup_order` |
 | 2 | 70% | Fixed the question the eval asked |
 | 3 | 87% | Fixed the answer key |
+| 4 | 91% | Nothing changed in the eval. Only the way it reaches Claude changed, to `claude -p` directly. One case flipped, which is noise, not an improvement |
+| 5 | 100% | Two tool descriptions made explicit, one label fixed, the two ambiguous cases accept either answer. Three runs in a row |
 
 Why each change was made is written up at the top of `eval/run_eval.py`.
 
@@ -196,7 +194,7 @@ eval/                  tool-selection measurement
 data/policies/         the policy PDFs
 db/init/               schema and seed, run by Postgres on first start
 scripts/               regenerates the policy PDFs
-docs/                  architecture, the bridge, Claude config
+docs/                  architecture, Claude config
 ```
 
 `src/` rather than a flat layout, which is what the official MCP generator produces
@@ -210,6 +208,6 @@ that reads a file. The tools in `server.py` see neither.
 ## Secrets
 
 None committed. There is no API key anywhere in this project. The live demo uses
-the signed-in Claude app, and the eval uses the Claude Code bridge, which runs on the
-same subscription; see `docs/bridge.md`. `.env` is gitignored, and `.env.example`
+the signed-in Claude app, and the eval calls `claude -p` on the same subscription.
+`.env` is gitignored, and `.env.example`
 shows every setting with safe local defaults.

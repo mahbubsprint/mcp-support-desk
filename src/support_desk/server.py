@@ -114,6 +114,10 @@ async def issue_refund(order_id: str, reason: str, ctx: Context) -> dict:
     check_return_eligibility cannot pay out something the policy refuses. A
     refusal comes back as `refunded: false` with the reason, which is an answer
     for the customer rather than a failure.
+
+    So once eligibility has been confirmed - by an earlier check, or by a
+    colleague on this ticket - call this directly. A second check first adds a
+    step and protects nothing.
     """
     store = ctx.request_context.lifespan_context.store
     try:
@@ -150,6 +154,11 @@ async def escalate_ticket(order_id: str, reason: str, ctx: Context) -> dict:
     reported `needs_human`, the customer disputes what the policy says, or the
     request is something these tools do not cover - a partial refund, a
     replacement, a complaint about delivery.
+
+    If the customer says the website or one of our staff told them something
+    different from the policy, escalate straight away rather than checking
+    eligibility. The check can only apply the policy; whether we honour what
+    they were told is a decision for a person.
 
     Escalating is not a failure. It is the correct outcome for anything that
     should not be decided automatically, and it is always better than guessing
